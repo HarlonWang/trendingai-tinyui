@@ -9,18 +9,18 @@ importers:
   .:
     dependencies:
       tinyui-core:
-        specifier: 0.8.0
-        version: 0.8.0
+        specifier: 0.9.0
+        version: 0.9.0
       tinyui-native:
-        specifier: 0.8.0
-        version: 0.8.0
+        specifier: 0.9.0
+        version: 0.9.0
     devDependencies:
       '@material-symbols/svg-400':
         specifier: 0.47.5
         version: 0.47.5
       tinyui-cli:
-        specifier: 0.8.0
-        version: 0.8.0
+        specifier: 0.9.0
+        version: 0.9.0
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -463,15 +463,15 @@ packages:
     engines: {node: '>=18'}
     hasBin: true
 
-  tinyui-cli@0.8.0:
-    resolution: {integrity: sha512-9zjx/EB8qLtkinU1Diz1pvcmCmuI4dSZa28wNCzSWKYbTk7da7OyFCvyOLNCD5H+SzCD3biBL4UmXbqY969JKA==}
+  tinyui-cli@0.9.0:
+    resolution: {integrity: sha512-yts019o3FM7XvCR64EIOZUGgBuhfbR1In3am9XnNYy+j0mtK+rqMaXgeaRwvZSaJO977n0Lxmdb+hUZRL3T34Q==}
     hasBin: true
 
-  tinyui-core@0.8.0:
-    resolution: {integrity: sha512-c6548+v+uLKrdxGC/d4DLSf2FsoDhXHxp5qYztzKWXDxkQKRV67XfJZS4HdDsyQjDwI3oIJQcTlJsOHdZcDGkw==}
+  tinyui-core@0.9.0:
+    resolution: {integrity: sha512-qwco0OxwMS4Ni+R77cnRgMemPvn7FRrhhvPpvO5cUMjN3QA9EHBqWzAFQ1cZ5ekKYFFeRwA80zhhewARF2h1eg==}
 
-  tinyui-native@0.8.0:
-    resolution: {integrity: sha512-3IkmG7hIXTOgSQ80f11GIsX/Y755GizMTa9iqSHe8DhZ5DhYVeViMRSe0T8p51oGStN+t7mzHBBEDNPTnVJS+A==}
+  tinyui-native@0.9.0:
+    resolution: {integrity: sha512-r1jOuxCy0XQHniDeBSTmqwNJlVDTn57MMs/IkXr9lohlhsXqZsr/1NgvZYNVr/BqXXt70qDMlwL2SYbIttX1uQ==}
 
   typescript@7.0.2:
     resolution: {integrity: sha512-8FYau96o3NKOhbjKi/qNvG/W5jhzxkbdm5sj9AbZ/5T5sWqn3hJgLfGx27sRKZWTvyzCP8dLRBTf5tBTSRVUNA==}
@@ -757,18 +757,18 @@ snapshots:
       '@qjsc-kmp/linux-arm64': 0.1.2
       '@qjsc-kmp/linux-x64': 0.1.2
 
-  tinyui-cli@0.8.0:
+  tinyui-cli@0.9.0:
     dependencies:
       esbuild: 0.28.2
       magic-string: 1.4.1
       oxc-parser: 0.150.0
       qjsc-kmp: 0.1.2
 
-  tinyui-core@0.8.0: {}
+  tinyui-core@0.9.0: {}
 
-  tinyui-native@0.8.0:
+  tinyui-native@0.9.0:
     dependencies:
-      tinyui-core: 0.8.0
+      tinyui-core: 0.9.0
 
   typescript@7.0.2:
     optionalDependencies:
