@@ -32,6 +32,8 @@ export type Store = "play_store" | "app_store";
  */
 export interface StoreOffer extends Prices {
     store: Store | null;
+    /** The host could not be asked, so it is not known whether this build bills through a store: nothing may be sold. */
+    unresolved?: boolean;
 }
 
 export async function storeOffer(): Promise<StoreOffer> {

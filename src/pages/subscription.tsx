@@ -28,8 +28,10 @@ export default function Subscription() {
     const [remote] = cached("paywall.v1", paywall);
     // the store is asked first: when the build has one, Paddle's prices are not what the user will be charged
     const [priced, priceActions] = resource(async (): Promise<StoreOffer> => {
-        const offer = await storeOffer().catch(() => null);
-        if (offer?.store) return offer;
+        let offer: StoreOffer;
+        // not knowing is not the same as "no store": a store build must never fall back to Paddle's checkout
+        try { offer = await storeOffer(); } catch (e) { failed("store/plans", e); return { store: null, unresolved: true }; }
+        if (offer.store) return offer;
         return { store: null, ...(await prices().catch((e: unknown) => { failed("billing/prices", e); return {}; })) };
     });
     const state = observable({ plan: "annual" as Plan, checkingOut: false, restoring: false });
@@ -69,7 +71,8 @@ export default function Subscription() {
     });
 
     function selectPlan(plan: Plan) {
-        if (state.plan === plan) return;
+        // the plan being bought is the one on screen: no switching while its checkout is running
+        if (state.plan === plan || state.checkingOut) return;
         checkoutStep("plan_selected", plan, store());
         state.plan = plan;
     }
@@ -80,7 +83,15 @@ export default function Subscription() {
         if (state.checkingOut) return;
         state.checkingOut = true;
         const plan = state.plan;
-        const via = store();
+        // which way to pay is the host's answer: wait for it (or ask again) before choosing, and sell nothing without it
+        let offer = priced();
+        if (!offer || offer.unresolved) offer = await priceActions.refetch().catch(() => undefined);
+        if (!offer || offer.unresolved) {
+            void ui.toast(text(pick(copy()?.checkout_failed, loc()), "subscription.checkoutFailed"));
+            state.checkingOut = false;
+            return;
+        }
+        const via = offer.store;
         if (via) {
             try {
                 // the store could not be reached when the page opened: ask once more before giving up
@@ -90,8 +101,12 @@ export default function Subscription() {
                 // the entitlement is the server's, written by a webhook that may trail the purchase by seconds
                 if (result === "success") { awaitingPurchase = true; refreshPro(); }
                 else if (result === "failed") void ui.toast(storeText("purchase_failed", "subscription.store.purchaseFailed"));
-            } catch {
+            } catch (e) {
+                failed("store/purchase", e);
                 void ui.toast(storeText("purchase_failed", "subscription.store.purchaseFailed"));
+                // the answer was lost, not necessarily the purchase: let the server say
+                awaitingPurchase = true;
+                refreshPro();
             } finally {
                 state.checkingOut = false;
             }
@@ -123,7 +138,8 @@ export default function Subscription() {
             void ui.toast(restored ? storeText("restore_done", "subscription.store.restoreDone")
                 : restored === false ? storeText("restore_none", "subscription.store.restoreNone")
                 : storeText("purchase_failed", "subscription.store.purchaseFailed"));
-        } catch {
+        } catch (e) {
+            failed("store/restore", e);
             void ui.toast(storeText("purchase_failed", "subscription.store.purchaseFailed"));
         } finally {
             state.restoring = false;
