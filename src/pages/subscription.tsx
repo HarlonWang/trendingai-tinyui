@@ -226,9 +226,12 @@ export default function Subscription() {
             {/* a store handles its own refunds: the 14-day promise is Paddle's and is never shown beside a store's button.
                 Until the store has answered nobody knows which checkout this is (a first billing connection takes seconds), so no promise is shown yet */}
             <Show when={store()} fallback={() => (
-                <Show when={priced() && !priced()?.unresolved}>
-                    {() => <Text text={text(pick(copy()?.refund_note, loc()), "subscription.refundNote")} style="bodySmall" color="onSurfaceVariant" />}
-                </Show>
+                // a fallback is exactly one node, so the conditional line sits inside a Column
+                <Column>
+                    <Show when={priced() && !priced()?.unresolved}>
+                        {() => <Text text={text(pick(copy()?.refund_note, loc()), "subscription.refundNote")} style="bodySmall" color="onSurfaceVariant" />}
+                    </Show>
+                </Column>
             )}>
                 {() => (
                     <Column gap={8}>
