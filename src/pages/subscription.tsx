@@ -12,8 +12,11 @@ import { available, checkout, isPro, paywall, pick, prices, storeOffer, storePur
 /** Keys of the server's benefit rows (lib/pro-paywall.js); an unknown key gets the generic check, so new rows need no release. */
 const BENEFIT_ICONS: Record<string, string> = { quota: bolt, models: starShine, voice: mic, image_generation: brush, search: travelExplore };
 
-/** Webhook-backed entitlement lands after the return from checkout; asked again at these delays (TrendingAI ProCheckout). */
-const PRO_RETRIES_MS = [0, 3000, 8000, 15000];
+/**
+ * Webhook-backed entitlement lands after the purchase; asked again at these delays. Dense at first: a store's webhook
+ * is usually there within a second or two, and every gap is time a paying user spends looking at an unchanged page.
+ */
+const PRO_RETRIES_MS = [0, 1500, 3000, 4500, 6000, 7500, 9000, 12000, 15000];
 
 /**
  * The paywall. Every string is the server's `pro_paywall` first, the package's own as the fallback; no price is ever
@@ -34,9 +37,18 @@ export default function Subscription() {
         if (offer.store) return offer;
         return { store: null, ...(await prices().catch((e: unknown) => { failed("billing/prices", e); return {}; })) };
     });
-    const state = observable({ plan: "annual" as Plan, checkingOut: false, restoring: false });
+    const state = observable({ plan: "annual" as Plan, checkingOut: false, restoring: false, confirming: false });
     const [pro, setPro] = signal(storage.get<boolean>("pro.v1") ?? false);
     let awaitingPurchase = false;
+    /**
+     * A store said the purchase went through and the server has not said Pro yet. The button stays busy for that
+     * stretch instead of going back to selling what was just bought; it ends with Pro or with the last ask.
+     */
+    function confirmPurchase() {
+        awaitingPurchase = true;
+        state.confirming = true;
+        refreshPro();
+    }
     /** Bumped by every refresh and by logout: a late answer to an older one is dropped. */
     let generation = 0;
 
@@ -49,7 +61,9 @@ export default function Subscription() {
     function refreshPro() {
         const mine = ++generation;
         // each ask is timed from the first, and a failed one does not end the series
-        for (const at of awaitingPurchase ? PRO_RETRIES_MS : [0]) {
+        const delays = awaitingPurchase ? PRO_RETRIES_MS : [0];
+        delays.forEach((at, index) => {
+            const last = index === delays.length - 1;
             setTimeout(() => {
                 if (mine !== generation) return;
                 isPro().then((p) => {
@@ -57,14 +71,18 @@ export default function Subscription() {
                     setPro(p);
                     storage.set("pro.v1", p);
                     if (p) { awaitingPurchase = false; generation++; }
-                }, (e: unknown) => failed("me", e));
+                    if (p || last) state.confirming = false;
+                }, (e: unknown) => {
+                    failed("me", e);
+                    if (last && mine === generation) state.confirming = false;
+                });
             }, at);
-        }
+        });
     }
     effect(() => {
         const loggedIn = session.state().loggedIn;
         if (!loggedIn) {
-            untrack(() => { generation++; setPro(false); storage.set("pro.v1", false); });
+            untrack(() => { generation++; state.confirming = false; setPro(false); storage.set("pro.v1", false); });
             return;
         }
         if (pageVisible()) untrack(refreshPro);
@@ -72,7 +90,7 @@ export default function Subscription() {
 
     function selectPlan(plan: Plan) {
         // the plan being bought is the one on screen: no switching while its checkout is running
-        if (state.plan === plan || state.checkingOut) return;
+        if (state.plan === plan || state.checkingOut || state.confirming) return;
         checkoutStep("plan_selected", plan, store());
         state.plan = plan;
     }
@@ -80,7 +98,7 @@ export default function Subscription() {
     async function onCta() {
         // buying needs a session: the subscription hangs on app_users.user_id
         if (!session.state().loggedIn) { void session.signIn("paywall"); return; }
-        if (state.checkingOut) return;
+        if (state.checkingOut || state.confirming) return;
         state.checkingOut = true;
         const plan = state.plan;
         // which way to pay is the host's answer: wait for it (or ask again) before choosing, and sell nothing without it
@@ -99,14 +117,13 @@ export default function Subscription() {
                 checkoutStep("opened", plan, via);
                 const result = await storePurchase(plan);
                 // the entitlement is the server's, written by a webhook that may trail the purchase by seconds
-                if (result === "success") { awaitingPurchase = true; refreshPro(); }
+                if (result === "success") confirmPurchase();
                 else if (result === "failed") void ui.toast(storeText("purchase_failed", "subscription.store.purchaseFailed"));
             } catch (e) {
                 failed("store/purchase", e);
                 void ui.toast(storeText("purchase_failed", "subscription.store.purchaseFailed"));
                 // the answer was lost, not necessarily the purchase: let the server say
-                awaitingPurchase = true;
-                refreshPro();
+                confirmPurchase();
             } finally {
                 state.checkingOut = false;
             }
@@ -134,7 +151,7 @@ export default function Subscription() {
         state.restoring = true;
         try {
             const restored = await storeRestore();
-            if (restored) { awaitingPurchase = true; refreshPro(); }
+            if (restored) confirmPurchase();
             void ui.toast(restored ? storeText("restore_done", "subscription.store.restoreDone")
                 : restored === false ? storeText("restore_none", "subscription.store.restoreNone")
                 : storeText("purchase_failed", "subscription.store.purchaseFailed"));
@@ -198,8 +215,8 @@ export default function Subscription() {
             <Spacer height={16} />
             {/* a Pro user reaching this page (deep link, back stack) is not sold to */}
             <Show when={pro()} fallback={() => (
-                <Button width="fill" enabled={!state.checkingOut} onClick={() => void onCta()} text={ctaText()}>
-                    <Show when={state.checkingOut}>{() => <Loading color="onPrimary" />}</Show>
+                <Button width="fill" enabled={!state.checkingOut && !state.confirming} onClick={() => void onCta()} text={ctaText()}>
+                    <Show when={state.checkingOut || state.confirming}>{() => <Loading color="onPrimary" />}</Show>
                 </Button>
             )}>
                 {() => <Text text={text(pick(copy()?.already_pro, loc()), "subscription.alreadyPro")} style="bodyMedium" color="onSurfaceVariant" />}
@@ -219,7 +236,7 @@ export default function Subscription() {
                         <Text text={storeText("refund_note", "subscription.store.refundNote")} style="bodySmall" color="onSurfaceVariant" />
                         {/* restoring needs the account the purchase is filed under, and a Pro user has nothing to restore */}
                         <Show when={session.state().loggedIn && !pro()}>
-                            {() => <Button variant="text" enabled={!state.restoring} onClick={() => void onRestore()} text={storeText("restore", "subscription.store.restore")} />}
+                            {() => <Button variant="text" enabled={!state.restoring && !state.confirming} onClick={() => void onRestore()} text={storeText("restore", "subscription.store.restore")} />}
                         </Show>
                     </Column>
                 )}
