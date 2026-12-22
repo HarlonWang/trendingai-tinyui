@@ -32,6 +32,8 @@ export type Store = "play_store" | "app_store";
  */
 export interface StoreOffer extends Prices {
     store: Store | null;
+    /** The session is a guest account: made without signing in, to hold a store purchase. `session` calls it logged out. */
+    guest?: boolean;
     /** The host could not be asked, so it is not known whether this build bills through a store: nothing may be sold. */
     unresolved?: boolean;
 }
@@ -40,7 +42,7 @@ export async function storeOffer(): Promise<StoreOffer> {
     return await host.call<StoreOffer>("trendingai.store.plans");
 }
 
-/** Runs the store's purchase sheet. Entitlement still comes from the server: ask `isPro` afterwards. */
+/** Runs the store's purchase sheet; without a session the host makes a guest account first. Entitlement still comes from the server: ask `isPro` afterwards. */
 export async function storePurchase(plan: Plan): Promise<"success" | "cancelled" | "failed"> {
     return (await host.call<{ result: "success" | "cancelled" | "failed" }>("trendingai.store.purchase", { plan })).result;
 }
@@ -55,7 +57,7 @@ export async function checkout(plan: Plan): Promise<string> {
     return (await app.post<{ url: string }>(`${BASE}/api/billing/checkout`, { plan })).body.url;
 }
 
-/** Whether the signed-in user holds Pro. */
+/** Whether the account of the session, a guest's included, holds Pro. */
 export async function isPro(): Promise<boolean> {
     return (await app.get<{ pro?: boolean }>(`${BASE}/api/me`)).body.pro === true;
 }
@@ -86,6 +88,7 @@ export interface StoreCopy {
     restore_none?: Localized | null;
     restore_done?: Localized | null;
     purchase_failed?: Localized | null;
+    sign_in_hint?: Localized | null;
 }
 
 /** `pro_paywall` of `/api/app-config`: the server's word on every string of the page (TrendingAI CLAUDE.md). */
