@@ -7,16 +7,15 @@
     "node": ">=22"
   },
   "scripts": {
-    "i18n": "tinyui i18n --ts src/generated/i18n.ts",
-    "typecheck": "tinyui i18n --ts src/generated/i18n.ts --check && tsc -p tsconfig.json --noEmit"
+    "check": "tinyui check"
   },
   "dependencies": {
-    "tinyui-core": "0.14.1-alpha04",
-    "tinyui-native": "0.14.1-alpha04"
+    "tinyui-core": "0.15.0-alpha05",
+    "tinyui-native": "0.15.0-alpha05"
   },
   "devDependencies": {
     "@material-symbols/svg-400": "0.47.5",
-    "tinyui-cli": "0.14.1-alpha04",
+    "tinyui-cli": "0.15.0-alpha05",
     "typescript": "7.0.2"
   }
 }

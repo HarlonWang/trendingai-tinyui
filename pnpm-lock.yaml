@@ -9,18 +9,18 @@ importers:
   .:
     dependencies:
       tinyui-core:
-        specifier: 0.14.1-alpha04
-        version: 0.14.1-alpha04
+        specifier: 0.15.0-alpha05
+        version: 0.15.0-alpha05
       tinyui-native:
-        specifier: 0.14.1-alpha04
-        version: 0.14.1-alpha04
+        specifier: 0.15.0-alpha05
+        version: 0.15.0-alpha05
     devDependencies:
       '@material-symbols/svg-400':
         specifier: 0.47.5
         version: 0.47.5
       tinyui-cli:
-        specifier: 0.14.1-alpha04
-        version: 0.14.1-alpha04(typescript@7.0.2)
+        specifier: 0.15.0-alpha05
+        version: 0.15.0-alpha05(typescript@7.0.2)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -463,8 +463,8 @@ packages:
     engines: {node: '>=18'}
     hasBin: true
 
-  tinyui-cli@0.14.1-alpha04:
-    resolution: {integrity: sha512-9LHPiIXJDLG9F+XlbcRLU4wQZljYyBl5UujHnZDG6TO9I+8MmZB4A1tK5fRpHGsk6D8k5eFz+hoiIs/HofJ0vw==}
+  tinyui-cli@0.15.0-alpha05:
+    resolution: {integrity: sha512-q5p6/s1RJlC90RXcbfmea+ijwFL9Jw1LSi5t48EpFSZQN26xiVVR1LTz0lAx6SredYPIiJXzC0bV979xL/0f4Q==}
     hasBin: true
     peerDependencies:
       typescript: '>=7.0.0'
@@ -472,11 +472,11 @@ packages:
       typescript:
         optional: true
 
-  tinyui-core@0.14.1-alpha04:
-    resolution: {integrity: sha512-tJA/VJigxBj5b3nB+VCkUGnnWSqnLlcIrmPjXzccbt8BMo3Pxbc2Uzre8RILj1SzJOfxcEhgcX19fU0PrWiXSw==}
+  tinyui-core@0.15.0-alpha05:
+    resolution: {integrity: sha512-TyZFxXClXQoktlsDuYVCbdft+es46y5MuG+ReYxJmR8O2O2XcAfFCxqHPyFKY9iWuYsGl3VV6C8noHT/q0JQuw==}
 
-  tinyui-native@0.14.1-alpha04:
-    resolution: {integrity: sha512-QfMRcJ6vEJvu/MEO80eOGw6gwhtASILl+gdfr83zTPJdM3DIv4SIE2dX8JlfvIiMVSqHLwnjcGkOWtlaDxV+DA==}
+  tinyui-native@0.15.0-alpha05:
+    resolution: {integrity: sha512-UZzkcPO3XtnDvSPm8IDegI9uTQr2CmKMa4H1d1XdC8vXgbkHM4UdXw3nwAbXlSeU5CRddNDYqE/uhmdyZgGVYQ==}
 
   typescript@7.0.2:
     resolution: {integrity: sha512-8FYau96o3NKOhbjKi/qNvG/W5jhzxkbdm5sj9AbZ/5T5sWqn3hJgLfGx27sRKZWTvyzCP8dLRBTf5tBTSRVUNA==}
@@ -766,7 +766,7 @@ snapshots:
       '@qjsc-kmp/linux-arm64': 0.2.0
       '@qjsc-kmp/linux-x64': 0.2.0
 
-  tinyui-cli@0.14.1-alpha04(typescript@7.0.2):
+  tinyui-cli@0.15.0-alpha05(typescript@7.0.2):
     dependencies:
       esbuild: 0.28.2
       magic-string: 1.4.1
@@ -776,11 +776,11 @@ snapshots:
     optionalDependencies:
       typescript: 7.0.2
 
-  tinyui-core@0.14.1-alpha04: {}
+  tinyui-core@0.15.0-alpha05: {}
 
-  tinyui-native@0.14.1-alpha04:
+  tinyui-native@0.15.0-alpha05:
     dependencies:
-      tinyui-core: 0.14.1-alpha04
+      tinyui-core: 0.15.0-alpha05
 
   typescript@7.0.2:
     optionalDependencies:

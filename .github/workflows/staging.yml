@@ -23,7 +23,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
+      # 生成物（文案 key、路由、AGENTS.md）与源码不一致时 check 会改写它们，diff 因此非空
+      - run: pnpm check && git diff --exit-code
       - run: pnpm exec tinyui build
       - name: Bundle & publish
         env:

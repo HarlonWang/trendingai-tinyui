@@ -8,7 +8,8 @@ i18n/               页面的中英文案（服务端 pro_paywall 缺时的兜�
 src/pages/          页面，一个文件一个页面
 src/api.ts          TrendingAI 后端：拉价、下单、/api/me、app-config；要带用户身份的请求走宿主的 app 通道
 src/analytics.ts    页面的埋点事件，词汇表见 TrendingAI docs/telemetry-vocabulary.md
-src/generated/      `pnpm i18n` 生成的文案 key 类型（入库）
+src/generated/      `pnpm check` 生成的文案 key 与路由类型（入库）
+tinyui-host/        当前宿主版本的快照，抄 TrendingAI `shared/tinyui-host/`，`pnpm check` 据它生成路由类型
 ```
 
 页面只依赖 TrendingAI 宿主的：`app` 网络通道（登录态与安装标识在里面）、用户语言、登录会话、埋点出口、链接打开器，以及一个 `trendingai.checkout.opened` 事件（宿主据此对账）。其余（请求、存储、文案、toast、图标）都是 TinyUI 框架自带的，改它们只发本仓（tinyui docs/adr-007-host-boundary.md）。图标直接 import `@material-symbols/svg-400` 的 SVG。
@@ -26,8 +27,7 @@ src/generated/      `pnpm i18n` 生成的文案 key 类型（入库）
 
 ```sh
 pnpm install
-pnpm i18n             # 改了 i18n/ 之后重新生成 key 类型
-pnpm typecheck
+pnpm check            # 重新生成 src/generated/ 并做全部检查
 ```
 
 TrendingAI 的内置包不入库，由它的构建在打包时解析：release 包取 `production` 当前版本，其余取 `staging`（tinyui docs/updates.md §1.4）。本地改页面要在 App 里看，在 TrendingAI 的 `local.properties` 加一行 `tinyui.trendingai.dir=../trendingai-tinyui`，照常构建即从本仓源码现编（先 `pnpm install`）；看完删掉这一行。
