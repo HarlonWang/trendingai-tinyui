@@ -89,7 +89,8 @@ export default function Subscription() {
     effect(() => {
         const loggedIn = session.state().loggedIn;
         // signing in ends the guest account, and signing out later does not bring it back
-        if (loggedIn) untrack(() => { state.guest = false; });
+        // an ask still in flight was the guest's: its answer must not land on the account just signed in to
+        if (loggedIn) untrack(() => { if (state.guest) { state.guest = false; generation++; } });
         else if (!state.guest) {
             // whether there is a guest account is the host's answer: what is on screen stands until it comes
             if (!priced()) return;
@@ -107,7 +108,7 @@ export default function Subscription() {
     }
 
     async function onCta() {
-        if (state.checkingOut || state.confirming) return;
+        if (state.checkingOut || state.restoring || state.confirming) return;
         state.checkingOut = true;
         const plan = state.plan;
         // which way to pay is the host's answer: wait for it (or ask again) before choosing, and sell nothing without it
@@ -237,7 +238,7 @@ export default function Subscription() {
             <Spacer height={16} />
             {/* a Pro user reaching this page (deep link, back stack) is not sold to */}
             <Show when={pro()} fallback={() => (
-                <Button width="fill" enabled={!state.checkingOut && !state.confirming} onClick={() => void onCta()} text={ctaText()}>
+                <Button width="fill" enabled={!state.checkingOut && !state.restoring && !state.confirming} onClick={() => void onCta()} text={ctaText()}>
                     <Show when={state.checkingOut || state.confirming}>{() => <Loading color="onPrimary" />}</Show>
                 </Button>
             )}>
