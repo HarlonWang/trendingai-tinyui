@@ -22,6 +22,7 @@ declare module "tinyui-native" {
         "subscription.plan.annualUnit": never;
         "subscription.plan.monthly": never;
         "subscription.plan.monthlyUnit": never;
+        "subscription.privacy": never;
         "subscription.refundNote": never;
         "subscription.savings": "percent";
         "subscription.store.disclosure": never;
@@ -30,6 +31,9 @@ declare module "tinyui-native" {
         "subscription.store.restore": never;
         "subscription.store.restoreDone": never;
         "subscription.store.restoreNone": never;
+        "subscription.store.signIn": never;
+        "subscription.store.signInHint": never;
+        "subscription.terms": never;
         "subscription.title": never;
     }
 }

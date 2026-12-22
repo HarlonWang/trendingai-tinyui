@@ -25,19 +25,24 @@ const PRO_RETRIES_MS = [0, 1500, 3000, 4500, 6000, 7500, 9000, 12000, 15000];
  * Two ways to pay, chosen by the build and not by the user: a build that bills through a store (Google Play; the
  * host's `trendingai.store.*`) shows the store's prices and runs its purchase sheet, and never shows a Paddle link;
  * every other build opens Paddle's checkout outside the App.
+ *
+ * Buying through a store never asks for a sign-in (App Store 5.1.1(v)): the host files the purchase under a guest
+ * account, and signing in is offered below the button for the sake of other devices. Paddle still needs an account first.
  */
 export default function Subscription() {
     const t = i18n.t;
     const [remote] = cached("paywall.v1", paywall);
+    /** `guest`: there is a guest account, so `/api/me` can be asked although `session` says logged out. */
+    const state = observable({ plan: "annual" as Plan, checkingOut: false, restoring: false, confirming: false, guest: false });
     // the store is asked first: when the build has one, Paddle's prices are not what the user will be charged
     const [priced, priceActions] = resource(async (): Promise<StoreOffer> => {
         let offer: StoreOffer;
         // not knowing is not the same as "no store": a store build must never fall back to Paddle's checkout
         try { offer = await storeOffer(); } catch (e) { failed("store/plans", e); return { store: null, unresolved: true }; }
+        if (offer.guest) state.guest = true;
         if (offer.store) return offer;
         return { store: null, ...(await prices().catch((e: unknown) => { failed("billing/prices", e); return {}; })) };
     });
-    const state = observable({ plan: "annual" as Plan, checkingOut: false, restoring: false, confirming: false });
     const [pro, setPro] = signal(storage.get<boolean>("pro.v1") ?? false);
     let awaitingPurchase = false;
     /**
@@ -47,6 +52,8 @@ export default function Subscription() {
     function confirmPurchase() {
         awaitingPurchase = true;
         state.confirming = true;
+        // the purchase was filed under some account; not signed in means it is a guest's
+        if (!session.state().loggedIn) state.guest = true;
         refreshPro();
     }
     /** Bumped by every refresh and by logout: a late answer to an older one is dropped. */
@@ -81,7 +88,12 @@ export default function Subscription() {
     }
     effect(() => {
         const loggedIn = session.state().loggedIn;
-        if (!loggedIn) {
+        // signing in ends the guest account, and signing out later does not bring it back
+        // an ask still in flight was the guest's: its answer must not land on the account just signed in to
+        if (loggedIn) untrack(() => { if (state.guest) { state.guest = false; generation++; } });
+        else if (!state.guest) {
+            // whether there is a guest account is the host's answer: what is on screen stands until it comes
+            if (!priced()) return;
             untrack(() => { generation++; state.confirming = false; setPro(false); storage.set("pro.v1", false); });
             return;
         }
@@ -96,9 +108,7 @@ export default function Subscription() {
     }
 
     async function onCta() {
-        // buying needs a session: the subscription hangs on app_users.user_id
-        if (!session.state().loggedIn) { void session.signIn("paywall"); return; }
-        if (state.checkingOut || state.confirming) return;
+        if (state.checkingOut || state.restoring || state.confirming) return;
         state.checkingOut = true;
         const plan = state.plan;
         // which way to pay is the host's answer: wait for it (or ask again) before choosing, and sell nothing without it
@@ -110,10 +120,20 @@ export default function Subscription() {
             return;
         }
         const via = offer.store;
+        // Paddle's subscription hangs on app_users.user_id, so that way needs an account first
+        if (!via && !session.state().loggedIn) {
+            state.checkingOut = false;
+            void session.signIn("paywall");
+            return;
+        }
         if (via) {
             try {
                 // the store could not be reached when the page opened: ask once more before giving up
-                if (!available(priced()) && !available(await priceActions.refetch())) throw new Error("no store prices");
+                if (!available(priced()) && !available(await priceActions.refetch().catch(() => undefined))) {
+                    // nothing was sold, so there is nothing to confirm with the server
+                    void ui.toast(storeText("purchase_failed", "subscription.store.purchaseFailed"));
+                    return;
+                }
                 checkoutStep("opened", plan, via);
                 const result = await storePurchase(plan);
                 // the entitlement is the server's, written by a webhook that may trail the purchase by seconds
@@ -143,11 +163,13 @@ export default function Subscription() {
         }
     }
 
-    const storeText = (key: "refund_note" | "disclosure" | "restore" | "restore_none" | "restore_done" | "purchase_failed", fallback: Parameters<typeof t>[0]) =>
+    const storeText = (key: "refund_note" | "disclosure" | "restore" | "restore_none" | "restore_done" | "purchase_failed" | "sign_in_hint", fallback: Parameters<typeof t>[0]) =>
         text(pick(storeCopy()?.[key], loc()), fallback);
 
+    const openLegal = (page: "terms" | "privacy") => void linking.openUrl(`https://trendingai.cn/${loc().startsWith("zh") ? "zh/" : ""}${page}/`);
+
     async function onRestore() {
-        if (state.restoring) return;
+        if (state.restoring || state.checkingOut) return;
         state.restoring = true;
         try {
             const restored = await storeRestore();
@@ -169,8 +191,9 @@ export default function Subscription() {
     });
     const ctaText = () => {
         const cta = copy()?.cta;
-        if (!session.state().loggedIn) return text(pick(cta?.sign_in, loc()), "subscription.cta.signIn");
-        return available(priced()) ? text(pick(cta?.subscribe, loc()), "subscription.cta.subscribe") : text(pick(cta?.view_price, loc()), "subscription.cta.viewPrice");
+        const offer = priced();
+        if (offer && !offer.store && !offer.unresolved && !session.state().loggedIn) return text(pick(cta?.sign_in, loc()), "subscription.cta.signIn");
+        return available(offer) ? text(pick(cta?.subscribe, loc()), "subscription.cta.subscribe") : text(pick(cta?.view_price, loc()), "subscription.cta.viewPrice");
     };
     const badge = () => {
         const percent = priced()?.annual_savings_percent;
@@ -215,7 +238,7 @@ export default function Subscription() {
             <Spacer height={16} />
             {/* a Pro user reaching this page (deep link, back stack) is not sold to */}
             <Show when={pro()} fallback={() => (
-                <Button width="fill" enabled={!state.checkingOut && !state.confirming} onClick={() => void onCta()} text={ctaText()}>
+                <Button width="fill" enabled={!state.checkingOut && !state.restoring && !state.confirming} onClick={() => void onCta()} text={ctaText()}>
                     <Show when={state.checkingOut || state.confirming}>{() => <Loading color="onPrimary" />}</Show>
                 </Button>
             )}>
@@ -237,10 +260,23 @@ export default function Subscription() {
                     <Column gap={8}>
                         <Text text={storeText("disclosure", "subscription.store.disclosure")} style="bodySmall" color="onSurfaceVariant" />
                         <Text text={storeText("refund_note", "subscription.store.refundNote")} style="bodySmall" color="onSurfaceVariant" />
-                        {/* restoring needs the account the purchase is filed under, and a Pro user has nothing to restore */}
-                        <Show when={session.state().loggedIn && !pro()}>
+                        <Show when={!session.state().loggedIn}>
+                            {() => (
+                                <Column>
+                                    <Text text={storeText("sign_in_hint", "subscription.store.signInHint")} style="bodySmall" color="onSurfaceVariant" />
+                                    <Button variant="text" enabled={!state.checkingOut && !state.confirming && !state.restoring} onClick={() => void session.signIn("paywall")} text={t("subscription.store.signIn")} />
+                                </Column>
+                            )}
+                        </Show>
+                        {/* a Pro user has nothing to restore */}
+                        <Show when={!pro()}>
                             {() => <Button variant="text" enabled={!state.restoring && !state.confirming} onClick={() => void onRestore()} text={storeText("restore", "subscription.store.restore")} />}
                         </Show>
+                        {/* both links must sit where a subscription is sold (App Store 3.1.2) */}
+                        <Row gap={8}>
+                            <Button variant="text" onClick={() => openLegal("terms")} text={t("subscription.terms")} />
+                            <Button variant="text" onClick={() => openLegal("privacy")} text={t("subscription.privacy")} />
+                        </Row>
                     </Column>
                 )}
             </Show>
